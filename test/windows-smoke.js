@@ -31,7 +31,10 @@ async function inSidebar(expression) {
   const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
   const ws = new WebSocket(pages.find((p) => p.url.endsWith('sidebar.html')).webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  const reply = new Promise((r) => { ws.onmessage = (m) => r(JSON.parse(m.data)); });
+  const reply = new Promise((r, j) => {
+    ws.onmessage = (m) => r(JSON.parse(m.data));
+    ws.onclose = () => j(new Error('the sidebar page closed'));
+  });
   ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
   const { result } = await reply;
   ws.close();
@@ -93,7 +96,6 @@ async function main() {
 
   const link = path.join(startMenu, 'Inside.lnk');
   await until('app gets a Start menu entry', () => fs.existsSync(link));
-  if (process.env.SHOT) execFileSync('powershell', ['-Command', `Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${process.env.SHOT}')`]);
   assert.ok(!/uncaught|failed/i.test(log()), log());
 
   execFileSync(path.join(dir, 'Uninstall SideDock.exe'), ['/S']);
@@ -102,4 +104,5 @@ async function main() {
   console.log('ok   uninstall keeps settings');
 }
 
-main().catch((e) => { console.error(e); try { console.error(log()); } catch {} process.exit(1); });
+process.exitCode = 1; // until every check has run
+main().then(() => { process.exitCode = 0; }).catch((e) => { console.error(e); try { console.error(log()); } catch {} process.exit(1); });
