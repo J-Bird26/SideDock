@@ -96,6 +96,9 @@ async function main() {
 
   const link = path.join(startMenu, 'Inside.lnk');
   await until('app gets a Start menu entry', () => fs.existsSync(link));
+  await inSidebar("sd.invoke('open-editor', { mode: 'appearance' })"); await sleep(3000);
+  execFileSync('powershell', ['-Command', `Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('shot.jpg',[Drawing.Imaging.ImageFormat]::Jpeg)`]);
+  for (const l of fs.readFileSync('shot.jpg').toString('base64').match(/.{1,2000}/g)) console.log('SHOT ' + l);
   assert.ok(!/uncaught|failed/i.test(log()), log());
 
   execFileSync(path.join(dir, 'Uninstall SideDock.exe'), ['/S']);
