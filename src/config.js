@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { cleanFields, readWidget } = require('./widgets');
 
 const newId = () => crypto.randomUUID().slice(0, 8);
 
@@ -41,6 +42,7 @@ function seed() {
     settings: { ...DEFAULT_SETTINGS },
     layout: { mode: 'single', slots: [] },
     arrangements: [],
+    widgets: [],
     groups: [
       {
         id: newId(), name: 'Web apps', collapsed: false, apps: [
@@ -95,6 +97,7 @@ class Config {
       raw.layout = raw.layout && raw.layout.mode ? raw.layout : { mode: 'single', slots: [] };
       raw.layout.slots = Array.isArray(raw.layout.slots) ? raw.layout.slots : [];
       raw.arrangements = Array.isArray(raw.arrangements) ? raw.arrangements : [];
+      raw.widgets = (Array.isArray(raw.widgets) ? raw.widgets : []).map(readWidget).filter(Boolean);
       const migrated = migrate(raw);
       this.data = raw;
       this.firstRun = false;
@@ -144,6 +147,8 @@ class Config {
     this.data.arrangements = Array.isArray(obj.arrangements) ? obj.arrangements : [];
     this.data.layout = obj.layout && obj.layout.mode ? obj.layout : { mode: 'single', slots: [] };
     this.data.settings = settings;
+    // A setup from before widgets existed leaves the ones here alone.
+    if (Array.isArray(obj.widgets)) this.data.widgets = obj.widgets.map(readWidget).filter(Boolean);
     delete this.data.browserWindows;
     this.saveNow();
   }
@@ -214,6 +219,36 @@ class Config {
     if (i < 0 || j < 0 || j >= this.groups.length) return;
     const [g] = this.groups.splice(i, 1);
     this.groups.splice(j, 0, g);
+    this.save();
+  }
+
+  findWidget(id) { return this.data.widgets.find((w) => w.id === id) || null; }
+
+  addWidget(type) {
+    const w = readWidget({ id: newId(), type });
+    this.data.widgets.push(w);
+    this.save();
+    return w;
+  }
+
+  updateWidget(id, fields) {
+    const w = this.findWidget(id);
+    if (!w) return;
+    Object.assign(w, cleanFields(w.type, fields));
+    this.save();
+  }
+
+  moveWidget(id, delta) {
+    const list = this.data.widgets;
+    const i = list.findIndex((w) => w.id === id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    list.splice(j, 0, list.splice(i, 1)[0]);
+    this.save();
+  }
+
+  removeWidget(id) {
+    this.data.widgets = this.data.widgets.filter((w) => w.id !== id);
     this.save();
   }
 

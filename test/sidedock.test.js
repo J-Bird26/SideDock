@@ -6,6 +6,7 @@ const path = require('path');
 const { Config, clampWidth } = require('../src/config');
 const { installedPath, appArgs, pickNewWindow } = require('../src/browsers');
 const { iconLinks, siteIcon, pngToIco } = require('../src/icons');
+const { readWidget, cleanFields, findPlace, describe } = require('../src/widgets');
 const catalog = require('../src/catalog.json');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sidedock-'));
@@ -104,4 +105,37 @@ test('writes a valid .ico header', () => {
 test('every catalog entry is usable', () => {
   assert.equal(new Set(catalog.map((c) => c.name)).size, catalog.length);
   for (const c of catalog) assert.ok(c.name && c.category && new URL(c.url).protocol === 'https:');
+});
+
+test('widgets are saved, moved, exported and imported', () => {
+  const c = new Config(tmp());
+  c.load();
+  const note = c.addWidget('note');
+  const todo = c.addWidget('todo');
+  c.updateWidget(note.id, { text: 'hi', type: 'clock', id: 'x' });
+  c.updateWidget(todo.id, { items: [{ text: 'a', done: 1 }, { text: '' }, null] });
+  c.moveWidget(todo.id, -1);
+  const d = new Config(tmp());
+  d.load();
+  d.importData(c.exportData());
+  assert.deepEqual(d.data.widgets, [{ id: todo.id, type: 'todo', items: [{ text: 'a', done: true }] }, { id: note.id, type: 'note', text: 'hi' }]);
+  d.importData(old()); // from before widgets
+  assert.equal(d.data.widgets.length, 2);
+});
+
+test('unknown widgets and fields are dropped', () => {
+  assert.equal(readWidget({ id: '1', type: 'constructor' }), null);
+  assert.deepEqual(cleanFields('timer', { minutes: 0, endsAt: 'x', text: 'no' }), { minutes: 25, endsAt: 0 });
+});
+
+test('a state after the comma picks the right town', async () => {
+  const results = [{ name: 'Austin', admin1: 'Minnesota', latitude: 1, longitude: 2 }, { name: 'Austin', admin1: 'Texas', latitude: 3, longitude: 4 }];
+  const get = async () => ({ ok: true, json: async () => ({ results }) });
+  assert.deepEqual(await findPlace('Austin, TX', get), { place: 'Austin, Texas', lat: 3, lon: 4 });
+  assert.equal((await findPlace('Austin', get)).lat, 1);
+  assert.equal(await findPlace('Austin, France', get), null);
+});
+
+test('weather codes read correctly', () => {
+  assert.deepEqual([0, 2, 45, 63, 75, 81, 86, 95].map((c) => describe(c, true)[1]), ['Clear', 'Partly cloudy', 'Fog', 'Rain', 'Snow', 'Rain', 'Snow', 'Thunderstorms']);
 });

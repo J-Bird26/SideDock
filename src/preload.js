@@ -6,6 +6,7 @@ const allowed = new Set([
   'editor-init', 'editor-save', 'editor-delete', 'editor-cancel', 'browse-exe',
   'running-programs', 'create-shortcut', 'editor-size',
   'pick-icon', 'site-icon', 'window-icon', 'resize-sidebar',
+  'add-widget-menu', 'context-widget', 'update-widget', 'find-place', 'weather', 'timer-done', 'system-stats',
   'set-layout', 'open-arrangement', 'context-arrangement',
 ]);
 

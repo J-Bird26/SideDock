@@ -5,7 +5,7 @@
 
 const {
   app, BrowserWindow, WebContentsView, ipcMain, shell, Menu, Tray, nativeImage,
-  screen, dialog, session, nativeTheme, clipboard, net,
+  screen, dialog, session, nativeTheme, clipboard, net, Notification,
 } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const win32 = require('./win32');
 const { Config, MIN_WIDTH, COMPACT_BELOW, clampWidth } = require('./config');
 const { BROWSERS, installedPath, appArgs, pickNewWindow } = require('./browsers');
+const { WIDGETS, systemStats, findPlace, weather } = require('./widgets');
 const CATALOG = require('./catalog.json');
 const { MIME, siteIcon, imageData, pngToIco } = require('./icons');
 
@@ -294,6 +295,7 @@ function buildState() {
       : [],
     layout: { mode: layout().mode, panes: LAYOUTS[layout().mode].panes },
     layouts: Object.entries(LAYOUTS).map(([id, l]) => ({ id, name: l.name })),
+    widgets: config.data.widgets,
     arrangements: config.data.arrangements.map((a) => ({ id: a.id, name: a.name, mode: a.mode })),
     platformOk: win32.available,
   };
@@ -1183,9 +1185,47 @@ function windowMenu(hwnd) {
   ]).popup({ window: sidebar });
 }
 
+function widgetItems() {
+  return Object.entries(WIDGETS).map(([type, k]) => ({ label: k.name, click: () => { config.addWidget(type); pushState(true); } }));
+}
+
+function widgetMenu(id) {
+  const w = config.findWidget(id);
+  if (!w) return;
+  const i = config.data.widgets.indexOf(w);
+  const set = (fields) => { config.updateWidget(id, fields); pushState(true); };
+  const items = [];
+  if (w.type === 'clock') items.push({ label: '24-hour clock', type: 'checkbox', checked: w.hour24, click: () => set({ hour24: !w.hour24 }) });
+  if (w.type === 'weather') {
+    items.push({ label: 'Change town…', enabled: w.lat !== null, click: () => set({ place: '', lat: null, lon: null }) });
+    for (const [unit, label] of [['fahrenheit', 'Fahrenheit'], ['celsius', 'Celsius']]) items.push({ label, type: 'radio', checked: w.unit === unit, click: () => set({ unit }) });
+  }
+  if (w.type === 'todo') items.push({ label: 'Clear finished', enabled: w.items.some((x) => x.done), click: () => set({ items: w.items.filter((x) => !x.done) }) });
+  if (items.length) items.push({ type: 'separator' });
+  items.push(
+    { label: 'Move up', enabled: i > 0, click: () => { config.moveWidget(id, -1); pushState(true); } },
+    { label: 'Move down', enabled: i < config.data.widgets.length - 1, click: () => { config.moveWidget(id, 1); pushState(true); } },
+    { label: 'Add widget', submenu: widgetItems() },
+    { type: 'separator' },
+    {
+      label: 'Remove widget',
+      click: async () => {
+        if (w.text || (w.items && w.items.length)) {
+          const r = await dialog.showMessageBox(sidebar, { type: 'question', buttons: ['Remove', 'Cancel'], defaultId: 1, cancelId: 1, message: `Remove this ${WIDGETS[w.type].name.toLowerCase()} and what's in it?` });
+          if (r.response !== 0) return;
+        }
+        config.removeWidget(id);
+        pushState(true);
+      },
+    },
+  );
+  Menu.buildFromTemplate(items).popup({ window: sidebar });
+}
+
 function mainMenu() {
   Menu.buildFromTemplate([
     { label: 'Add app…', click: () => openEditor({ mode: 'add' }) },
+    { label: 'Add widget', submenu: widgetItems() },
     { label: 'New group…', click: () => openEditor({ mode: 'group' }) },
     { label: 'Settings…', click: () => openEditor({ mode: 'settings' }) },
     { type: 'separator' },
@@ -1510,6 +1550,20 @@ ipcMain.handle('context-app', (_e, id) => appMenu(id));
 ipcMain.handle('context-group', (_e, gid) => groupMenu(gid));
 ipcMain.handle('context-window', (_e, hwnd) => windowMenu(hwnd));
 ipcMain.handle('main-menu', () => mainMenu());
+ipcMain.handle('add-widget-menu', () => Menu.buildFromTemplate(widgetItems()).popup({ window: sidebar }));
+ipcMain.handle('context-widget', (_e, id) => widgetMenu(id));
+ipcMain.handle('update-widget', (_e, id, fields) => { config.updateWidget(id, fields); pushState(); });
+ipcMain.handle('system-stats', () => systemStats());
+ipcMain.handle('find-place', (_e, query) => findPlace(query, fetchUrl));
+ipcMain.handle('weather', (_e, id) => { const w = config.findWidget(id); return w && w.lat !== null ? weather(w, fetchUrl) : null; });
+ipcMain.handle('timer-done', (_e, id) => {
+  const w = config.findWidget(id);
+  if (!w) return;
+  config.updateWidget(id, { endsAt: 0 });
+  pushState();
+  shell.beep();
+  new Notification({ title: 'Time\'s up', body: `Your ${w.minutes}-minute timer finished.`, icon: ICON_PNG }).show();
+});
 ipcMain.handle('toggle-group', (_e, gid) => { const g = config.findGroup(gid); if (g) { g.collapsed = !g.collapsed; config.save(); pushState(true); } });
 ipcMain.handle('move-app', (_e, id, gid, index) => { config.moveApp(id, gid, index); pushState(true); });
 ipcMain.handle('open-editor', (_e, req) => openEditor(req || { mode: 'add' }));
@@ -1657,6 +1711,8 @@ app.whenReady().then(() => {
     return;
   }
   applyLoginItem();
+  // Windows only shows notifications from an app whose Start menu shortcut carries its id.
+  if (process.platform === 'win32' && app.isPackaged && fs.existsSync(path.join(shortcutDir('startmenu'), 'SideDock.lnk'))) createShortcut('startmenu');
   createSidebar();
   createTray();
 

@@ -1,4 +1,4 @@
-/* global sd */
+/* global sd, renderWidgets */
 const list = document.getElementById('list');
 const openSection = document.getElementById('openSection');
 const openList = document.getElementById('openList');
@@ -68,6 +68,7 @@ function render() {
   if (!state) return;
   document.body.classList.toggle('edge-right', state.settings.edge === 'right');
   renderLayouts();
+  renderWidgets(state.widgets);
   const scroll = list.scrollTop;
   list.textContent = '';
 
@@ -136,6 +137,7 @@ function render() {
 }
 
 document.getElementById('addBtn').onclick = () => sd.invoke('open-editor', { mode: 'add' });
+document.getElementById('widgetBtn').onclick = () => sd.invoke('add-widget-menu');
 document.getElementById('menuBtn').onclick = () => sd.invoke('main-menu');
 list.oncontextmenu = (e) => { if (e.target === list) { e.preventDefault(); sd.invoke('main-menu'); } };
 

@@ -26,7 +26,7 @@ async function main() {
   });
   const candidates = [process.env.MAKENSIS, 'C:\\Program Files (x86)\\NSIS\\makensis.exe'];
   const makensis = candidates.find((p) => p && fs.existsSync(p)) || 'makensis';
-  execFileSync(makensis, ['-V2', `-DVERSION=${version}`, `-DAPPDIR=${appDir}`, `-DOUTFILE=${path.join(dist, `SideDock-Setup-${version}.exe`)}`, path.join(root, 'installer', 'sidedock.nsi')], { stdio: 'inherit' });
+  execFileSync(makensis, ['-V2', `-DVERSION=${version}`, `-DAPPFILES=${path.join(appDir, '*')}`, `-DOUTFILE=${path.join(dist, `SideDock-Setup-${version}.exe`)}`, path.join(root, 'installer', 'sidedock.nsi')], { stdio: 'inherit' });
 }
 
 main().catch((e) => { console.error(e.message); process.exit(1); });

@@ -1,5 +1,5 @@
 ; SideDock installer: for the current Windows user, no administrator rights needed.
-; Built by scripts/build.js, which passes VERSION, APPDIR and OUTFILE.
+; Built by scripts/build.js, which passes VERSION, APPFILES and OUTFILE.
 Unicode true
 !include "MUI2.nsh"
 
@@ -30,7 +30,7 @@ Section "Install"
   Sleep 800
   RMDir /r "$INSTDIR\resources"
   SetOutPath "$INSTDIR"
-  File /r "${APPDIR}/*"
+  File /r "${APPFILES}"
   WriteUninstaller "$INSTDIR\Uninstall SideDock.exe"
   CreateShortcut "$SMPROGRAMS\SideDock.lnk" "$INSTDIR\SideDock.exe"
   CreateShortcut "$DESKTOP\SideDock.lnk" "$INSTDIR\SideDock.exe"

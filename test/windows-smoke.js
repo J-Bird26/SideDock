@@ -48,6 +48,7 @@ async function main() {
   fs.writeFileSync(path.join(data, 'apps.json'), JSON.stringify({
     version: 4,
     settings: { webBrowser: browser, startAtLogin: false },
+    widgets: ['clock', 'weather', 'note', 'todo', 'timer', 'system'].map((type) => ({ id: type === 'weather' ? 'wx' : type, type })),
     groups: [{ id: 'g', name: 'Test', apps: [
       { id: 'inbrowser', type: 'web', name: 'In browser', url: 'https://example.com/' },
       { id: 'inside', type: 'web', name: 'Inside', url: 'https://example.com/', openIn: 'sidedock' },
@@ -76,6 +77,10 @@ async function main() {
   await inSidebar(`sd.invoke('open-editor', { mode: 'edit', appId: 'inside' }).then(() => sd.invoke('editor-save', {
     kind: 'app', groupId: 'g', iconPng: '', shortcuts: ['startmenu'],
     app: { type: 'web', name: 'Inside', url: 'https://example.com/', openIn: 'sidedock' } }))`);
+  // Reported, not required: this depends on an outside service.
+  console.log('info weather:', await inSidebar(`sd.invoke('find-place', 'Austin, TX').then((p) => sd.invoke('update-widget', 'wx', p)).then(() => sd.invoke('weather', 'wx')).then(JSON.stringify, String)`));
+  console.log('info computer:', await inSidebar("sd.invoke('system-stats').then(JSON.stringify)"));
+
   const link = path.join(startMenu, 'Inside.lnk');
   await until('app gets a Start menu entry', () => fs.existsSync(link));
   if (process.env.SHOT) execFileSync('powershell', ['-Command', `Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${process.env.SHOT}')`]);

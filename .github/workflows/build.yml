@@ -1,4 +1,4 @@
-# Tests every push. Pushing a tag such as v1.3.0 also builds the installer and publishes it under Releases.
+# Tests every push. Pushing a tag such as v1.4.0 also builds the installer and publishes it under Releases.
 name: Build
 on:
   push:
