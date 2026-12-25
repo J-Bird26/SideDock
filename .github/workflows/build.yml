@@ -3,6 +3,10 @@ name: Build
 on:
   push:
   workflow_dispatch:
+    inputs:
+      browser:
+        description: Browser for the Windows check (chrome, edge or vivaldi)
+        default: chrome
 permissions:
   contents: write
 jobs:
@@ -18,6 +22,19 @@ jobs:
       - run: npm test
       - run: choco install nsis -y --no-progress
       - run: npm run build
+      - if: inputs.browser == 'vivaldi'
+        run: choco install vivaldi -y --no-progress
+      - name: Install, use and uninstall SideDock
+        timeout-minutes: 5
+        env:
+          SHOT: ${{ github.workspace }}\smoke.png
+        run: node test/windows-smoke.js ${{ inputs.browser == 'vivaldi' && 'vivaldi' || inputs.browser == 'edge' && 'edge' || 'chrome' }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot
+          path: smoke.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: SideDock-Setup
