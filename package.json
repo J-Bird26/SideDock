@@ -1,12 +1,14 @@
 {
   "name": "sidedock",
   "productName": "SideDock",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "One sidebar for web apps and desktop programs on Windows",
   "main": "src/main.js",
   "author": "J-Bird26",
   "license": "MIT",
   "dependencies": {
+    "@iconify-json/arcticons": "1.2.64",
+    "@iconify-json/simple-icons": "1.2.107",
     "koffi": "3.4.0"
   },
   "private": true,

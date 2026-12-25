@@ -213,3 +213,5 @@ function renderWidgets(widgets) {
 }
 
 setInterval(() => { for (const v of live.values()) if (v.tick) v.tick(); }, 1000);
+// Switching to or from icons only changes how the clock is written.
+window.matchMedia('(max-width: 129px)').onchange = () => { for (const v of live.values()) if (v.box.className === 'w-clock') v.tick(); };

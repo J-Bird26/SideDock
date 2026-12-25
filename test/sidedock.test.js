@@ -7,6 +7,8 @@ const { Config, clampWidth } = require('../src/config');
 const { installedPath, appArgs, pickNewWindow } = require('../src/browsers');
 const { iconLinks, siteIcon, pngToIco } = require('../src/icons');
 const { readWidget, cleanFields, findPlace, describe } = require('../src/widgets');
+const { PRESETS, cleanTheme, deriveTheme, contrast } = require('../src/theme');
+const { candidates, lookup, builtInIcon, PACKS, FolderPacks } = require('../src/iconpacks');
 const catalog = require('../src/catalog.json');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sidedock-'));
@@ -138,4 +140,42 @@ test('a state after the comma picks the right town', async () => {
 
 test('weather codes read correctly', () => {
   assert.deepEqual([0, 2, 45, 63, 75, 81, 86, 95].map((c) => describe(c, true)[1]), ['Clear', 'Partly cloudy', 'Fog', 'Rain', 'Snow', 'Rain', 'Snow', 'Thunderstorms']);
+});
+
+test('text is readable on any background', () => {
+  const steps = ['00', '33', '66', '80', '99', 'cc', 'ff'];
+  const themes = [...PRESETS.map((p) => cleanTheme(p)), ...steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => cleanTheme({ bg: `#${r}${g}${b}`, accent: `#${b}${r}${g}` }))))];
+  for (const t of themes) {
+    const { vars: v } = deriveTheme(t);
+    for (const ground of ['--bg', '--hover', '--active', '--tint', '--tint-2']) assert.ok(contrast(v['--text'], v[ground]) >= 4.5, `${t.bg} ${t.accent} ${ground}`);
+    assert.ok(contrast(v['--muted'], v['--bg']) >= 4.5, `${t.bg} muted`);
+    assert.ok(contrast(v['--accent'], v['--bg']) >= 3, `${t.bg} accent ${t.accent}`);
+    assert.ok(contrast(v['--on-accent'], v['--accent']) >= 4.5);
+  }
+});
+
+test('damaged themes fall back safely', () => {
+  assert.deepEqual(cleanTheme({ bg: 'red', size: 99, dim: '', edge: 'x', font: 'A"};{' }), { ...cleanTheme(), size: 18, font: 'A' });
+});
+
+test('icon packs recognize apps by address, program and name', () => {
+  assert.equal(candidates({ type: 'web', name: 'B Outlook', url: 'https://outlook.office.com/mail/' })[0], 'microsoftoutlook');
+  assert.equal(lookup('simple-icons', { type: 'desktop', name: 'Books', exe: 'qbw.exe' }).slug, 'quickbooks');
+  assert.equal(lookup('arcticons', { type: 'web', name: 'My shifts', url: 'https://app.joinhomebase.com/' }).slug, 'homebase');
+  assert.equal(lookup('simple-icons', { type: 'desktop', name: 'E2 Shop System', exe: 'e2ssado.exe' }), null);
+  for (const p of PACKS.slice(1)) for (const name of ['Gmail', 'E2 <Shop> & Co', '🙂']) {
+    const icon = builtInIcon(p.id, { type: 'desktop', name, exe: '' }, '#ffffff');
+    assert.ok(icon.startsWith('data:image/svg+xml,') && !decodeURIComponent(icon).includes('currentColor'));
+  }
+});
+
+test('a folder of pictures becomes an icon pack', () => {
+  const from = path.join(tmp(), 'Neon');
+  fs.mkdirSync(from);
+  for (const f of ['Google Drive.png', 'readme.txt']) fs.writeFileSync(path.join(from, f), 'x');
+  const packs = new FolderPacks(path.join(tmp(), 'packs'));
+  const id = packs.add(from);
+  assert.deepEqual(packs.list(), [{ id: 'folder:Neon', name: 'Neon' }]);
+  assert.equal(path.basename(packs.file(id, { type: 'web', name: 'Files', url: 'https://drive.google.com/' })), 'Google Drive.png');
+  assert.equal(packs.file(id, { type: 'web', name: 'Other', url: 'https://other.example/' }), '');
 });

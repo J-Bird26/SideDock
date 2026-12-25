@@ -5,12 +5,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>SideDock</title>
 <style>
-  :root { --bg: #1c1d21; --hover: #2c2f36; --text: #e6e7ea; --muted: #8b8f99; --line: #2f3238; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px var(--font, system-ui); user-select: none; }
   .bar { height: 40px; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
   button { background: none; border: 0; color: var(--text); width: 30px; height: 28px; border-radius: 6px; font-size: 15px; cursor: pointer; display: grid; place-items: center; }
   button:hover:not(:disabled) { background: var(--hover); }
-  button:disabled { color: #4b4f58; cursor: default; }
+  button:disabled { color: var(--track); cursor: default; }
   .who { display: flex; align-items: center; gap: 8px; margin: 0 8px; min-width: 0; flex: 1; }
   .who img { width: 16px; height: 16px; border-radius: 3px; }
   .name { font-weight: 600; white-space: nowrap; }
@@ -35,6 +34,7 @@
     <button id="external" title="Open this page in your browser">↗</button>
   </div>
   <div class="empty" id="empty">Pick a web app in the sidebar.</div>
+  <script src="theme.js"></script>
   <script src="raster.js"></script>
   <script src="toolbar.js"></script>
 </body>

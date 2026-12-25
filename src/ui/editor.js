@@ -1,4 +1,4 @@
-/* global sd */
+/* global sd, toPng, startAppearance, resetAppearance */
 const $ = (id) => document.getElementById(id);
 let init = null;
 let type = 'web';
@@ -180,7 +180,7 @@ for (const b of $('typeSeg').querySelectorAll('button')) b.onclick = () => setTy
 
 $('group').onchange = () => show('newGroupWrap', $('group').value === '__new');
 
-$('cancel').onclick = () => sd.invoke('editor-cancel');
+$('cancel').onclick = () => (init.mode === 'appearance' ? resetAppearance() : sd.invoke('editor-cancel'));
 $('del').onclick = () => sd.invoke('editor-delete');
 $('shortStart').onclick = async () => { $('shortMsg').textContent = (await sd.invoke('create-shortcut', 'startmenu')) ? 'Added to the Start menu.' : 'Couldn\'t add the shortcut.'; };
 $('shortDesk').onclick = async () => { $('shortMsg').textContent = (await sd.invoke('create-shortcut', 'desktop')) ? 'Added to your desktop.' : 'Couldn\'t add the shortcut.'; };
@@ -188,6 +188,7 @@ $('shortDesk').onclick = async () => { $('shortMsg').textContent = (await sd.inv
 $('form').onsubmit = async (e) => {
   e.preventDefault();
   const mode = init.mode;
+  if (mode === 'appearance') { sd.invoke('editor-cancel'); return; }
   if (mode === 'settings') {
     await sd.invoke('editor-save', {
       kind: 'settings',
@@ -260,6 +261,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sd.invoke(
   show('groupNameWrap', mode === 'group' || mode === 'arrangement');
   show('settingsFields', mode === 'settings');
   show('del', mode === 'edit');
+  show('look', mode === 'appearance');
+
+  if (mode === 'appearance') {
+    $('title').textContent = 'Appearance';
+    $('cancel').textContent = 'Reset';
+    $('save').textContent = 'Done';
+    startAppearance();
+    return;
+  }
 
   if (mode === 'settings') {
     $('title').textContent = 'Settings';

@@ -7,6 +7,7 @@ const allowed = new Set([
   'running-programs', 'create-shortcut', 'editor-size',
   'pick-icon', 'site-icon', 'window-icon', 'resize-sidebar',
   'add-widget-menu', 'context-widget', 'update-widget', 'find-place', 'weather', 'timer-done', 'system-stats',
+  'get-theme', 'get-appearance', 'set-theme', 'set-background', 'pick-picture', 'add-icon-pack', 'fonts',
   'set-layout', 'open-arrangement', 'context-arrangement',
 ]);
 
@@ -16,7 +17,7 @@ contextBridge.exposeInMainWorld('sd', {
     return ipcRenderer.invoke(channel, ...args);
   },
   on: (channel, fn) => {
-    if (!['state', 'toolbar', 'window-icon'].includes(channel)) return;
+    if (!['state', 'toolbar', 'window-icon', 'theme'].includes(channel)) return;
     ipcRenderer.on(channel, (_e, data) => fn(data));
   },
 });

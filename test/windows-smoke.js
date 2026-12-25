@@ -81,6 +81,16 @@ async function main() {
   console.log('info weather:', await inSidebar(`sd.invoke('find-place', 'Austin, TX').then((p) => sd.invoke('update-widget', 'wx', p)).then(() => sd.invoke('weather', 'wx')).then(JSON.stringify, String)`));
   console.log('info computer:', await inSidebar("sd.invoke('system-stats').then(JSON.stringify)"));
 
+  const fonts = await inSidebar("sd.invoke('fonts').then((f) => f.length)");
+  assert.ok(fonts > 20, `only ${fonts} fonts`);
+  console.log('ok   lists', fonts, 'fonts');
+  const docks = log().match(/start |docked /g).length;
+  await inSidebar("sd.invoke('set-theme', { bg: '#06283d', bg2: '#0b4f5c', accent: '#5fd8e6', edge: 'squiggle', icons: 'tiles' })").catch(() => {}); // the sidebar window is replaced
+  await until('a shaped edge replaces the sidebar', async () => (await inSidebar("document.body.classList.contains('shaped') && document.querySelectorAll('.item').length")) >= 2);
+  await sleep(1500);
+  assert.equal(await inSidebar('window.innerWidth'), 300);
+  assert.ok(log().match(/start |docked /g).length >= docks);
+
   const link = path.join(startMenu, 'Inside.lnk');
   await until('app gets a Start menu entry', () => fs.existsSync(link));
   if (process.env.SHOT) execFileSync('powershell', ['-Command', `Add-Type -A System.Windows.Forms,System.Drawing; $b=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save('${process.env.SHOT}')`]);

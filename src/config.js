@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { cleanTheme } = require('./theme');
 const { cleanFields, readWidget } = require('./widgets');
 
 const newId = () => crypto.randomUUID().slice(0, 8);
@@ -39,7 +40,7 @@ function desktop(name, exe, launchPath, extra = {}) {
 function seed() {
   return {
     version: VERSION,
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, theme: cleanTheme() },
     layout: { mode: 'single', slots: [] },
     arrangements: [],
     widgets: [],
@@ -97,6 +98,7 @@ class Config {
       raw.layout = raw.layout && raw.layout.mode ? raw.layout : { mode: 'single', slots: [] };
       raw.layout.slots = Array.isArray(raw.layout.slots) ? raw.layout.slots : [];
       raw.arrangements = Array.isArray(raw.arrangements) ? raw.arrangements : [];
+      raw.settings.theme = cleanTheme(raw.settings.theme);
       raw.widgets = (Array.isArray(raw.widgets) ? raw.widgets : []).map(readWidget).filter(Boolean);
       const migrated = migrate(raw);
       this.data = raw;
@@ -143,6 +145,8 @@ class Config {
     }));
     const settings = { ...DEFAULT_SETTINGS, ...(obj.settings || {}) };
     migrate({ version: obj.version, groups, settings });
+    // An export from before themes existed keeps this PC's look. Background pictures stay on their own PC.
+    settings.theme = settings.theme ? { ...cleanTheme(settings.theme), image: 0 } : this.data.settings.theme;
     this.data.groups = groups;
     this.data.arrangements = Array.isArray(obj.arrangements) ? obj.arrangements : [];
     this.data.layout = obj.layout && obj.layout.mode ? obj.layout : { mode: 'single', slots: [] };

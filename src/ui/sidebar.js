@@ -1,4 +1,4 @@
-/* global sd, renderWidgets */
+/* global sd, renderWidgets, shapeEdge */
 const list = document.getElementById('list');
 const openSection = document.getElementById('openSection');
 const openList = document.getElementById('openList');
@@ -66,7 +66,8 @@ function paneTag(n) {
 
 function render() {
   if (!state) return;
-  document.body.classList.toggle('edge-right', state.settings.edge === 'right');
+  const right = state.settings.edge === 'right';
+  if (document.body.classList.contains('edge-right') !== right) { document.body.classList.toggle('edge-right', right); shapeEdge(); }
   renderLayouts();
   renderWidgets(state.widgets);
   const scroll = list.scrollTop;

@@ -5,6 +5,9 @@ One sidebar for your web apps and Windows programs.
 - **Websites as apps.** Pick from the catalog or paste any address. Each one gets its own window, icon, taskbar button and Start menu entry.
 - **Your browser's extensions keep working.** Web apps open in Vivaldi, Edge, Chrome or Brave app windows, so a password manager works as usual. They can also open inside SideDock.
 - **Several accounts.** Give an app or a whole group its own sign-in.
+- **Themes.** Twelve to start from, or your own colors, fades and background pictures, with any font on your PC. Text stays readable on whatever you pick.
+- **Icon packs.** Color tiles, solid, lines or letters, or add a folder of your own.
+- **Edge shapes.** Straight, rounded, curved, wave, squiggle, scallop, zigzag or torn.
 - **Your icons.** Use a picture, a program's icon, the site's icon, an emoji or a couple of letters.
 - **Widgets.** Clock, weather, sticky notes, to-do lists, a timer, and CPU, memory and battery.
 - **Drag to resize.** Pull the inner edge. Make it narrow for icons only.
@@ -26,6 +29,7 @@ To update, run the newer installer. Your apps, groups and sign-ins are kept.
 | --- | --- |
 | Add an app | **＋ Add an app**, or drag a link from your browser onto the sidebar |
 | Add a widget | The **◫** button at the bottom. Right-click a widget for its options |
+| Change colors, background, font, edge or icon pack | **⋯ → Appearance…** |
 | Change an icon | Right-click the app, then **Change icon…** |
 | Resize | Drag the sidebar's inner edge. Double-click it for icons only |
 | Choose the browser | **⋯ → Settings… → Open web apps in** |
@@ -35,6 +39,10 @@ To update, run the newer installer. Your apps, groups and sign-ins are kept.
 | Copy your setup to another PC | **⋯ → Export my setup…**, then **Import a setup…** there |
 
 A separate browser sign-in is a separate browser profile, so add your extensions to it once.
+
+## Your own icon pack
+
+Put pictures in a folder and name each one after an app, such as `Gmail.png` or `QuickBooks.svg`. Then use **⋯ → Appearance… → Add a folder…**. PNG, JPG, SVG, WebP and ICO files work. An app without a picture keeps its original icon, and an icon you chose for one app always wins.
 
 ## Privacy
 
@@ -53,8 +61,15 @@ npm test
 npm run build
 ```
 
-The installer lands in `dist`. Pushing a tag such as `v1.4.0` builds it on GitHub and adds it to Releases.
+The installer lands in `dist`. Pushing a tag such as `v1.5.0` builds it on GitHub and adds it to Releases.
 
 ## License
 
 [MIT](LICENSE)
+
+The built-in icon packs are other people's work, under their own licenses:
+
+- Color tiles and Solid: [Simple Icons](https://simpleicons.org), CC0 1.0
+- Lines: [Arcticons](https://arcticons.com) by Donnnno and contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). SideDock recolors them and thickens the lines.
+
+Logos belong to their owners. SideDock isn't affiliated with or endorsed by them.

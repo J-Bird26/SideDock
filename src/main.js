@@ -14,13 +14,14 @@ const win32 = require('./win32');
 const { Config, MIN_WIDTH, COMPACT_BELOW, clampWidth } = require('./config');
 const { BROWSERS, installedPath, appArgs, pickNewWindow } = require('./browsers');
 const { WIDGETS, systemStats, findPlace, weather } = require('./widgets');
+const { PRESETS, EDGES, DEFAULT_THEME, cleanTheme, deriveTheme } = require('./theme');
+const { PACKS, builtInIcon, FolderPacks } = require('./iconpacks');
 const CATALOG = require('./catalog.json');
 const { MIME, siteIcon, imageData, pngToIco } = require('./icons');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 app.setAppUserModelId('SideDock');
-nativeTheme.themeSource = 'dark';
 
 // Present as plain Chrome so Google, WhatsApp, etc. treat the panel like a normal browser.
 app.userAgentFallback = app.userAgentFallback
@@ -32,7 +33,6 @@ const ICON_PNG = path.join(ASSETS, 'icon.png');
 const ICON_ICO = path.join(ASSETS, 'icon.ico');
 const TOOLBAR_H = 40;
 const APPBAR_MSG = 0x8000 + 0x51; // WM_APP + 0x51
-const BG = '#1c1d21';
 
 const config = new Config(app.getPath('userData'));
 
@@ -74,6 +74,67 @@ const pendingFocus = new Map(); // appId -> launch time
 const pendingPlace = new Map(); // appId -> launch time, for programs launched into a layout pane
 let nextPane = 0;
 let lastStateJson = '';
+
+// ---------------------------------------------------------------- appearance
+
+const BACKGROUND = path.join(app.getPath('userData'), 'background.jpg');
+const folderPacks = new FolderPacks(path.join(app.getPath('userData'), 'iconpacks'));
+const packIcons = new Map(); // what an icon depends on -> data: address
+
+function theme() { return config.settings.theme; }
+
+// What pages need to draw the theme. The picture is only for the sidebar.
+function themeFor(wc) {
+  const t = theme();
+  let image = '';
+  if (t.image && sidebar && !sidebar.isDestroyed() && wc === sidebar.webContents) {
+    try { image = `data:image/jpeg;base64,${fs.readFileSync(BACKGROUND).toString('base64')}`; } catch {}
+  }
+  return { ...t, ...deriveTheme(t), image };
+}
+
+function applyTheme(old) {
+  const t = theme();
+  nativeTheme.themeSource = deriveTheme(t).dark ? 'dark' : 'light';
+  packIcons.clear();
+  // Windows fixes whether a window can be see-through when it is made.
+  if (old && sidebar && (old.edge === 'straight') !== (t.edge === 'straight')) { undock(); sidebar.destroy(); createSidebar(); }
+  for (const win of [sidebar, editorWin, ...liveHosts().map((h) => h.win)]) {
+    if (!win || win.isDestroyed()) continue;
+    if (win !== sidebar || t.edge === 'straight') win.setBackgroundColor(t.bg);
+    win.webContents.send('theme', themeFor(win.webContents));
+  }
+  pushState(true);
+}
+
+function setTheme(fields) {
+  const old = theme();
+  config.settings.theme = cleanTheme({ ...old, ...fields });
+  config.save();
+  applyTheme(old);
+}
+
+function themedIcon(a, pack = theme().icons) {
+  if (pack === 'original') return '';
+  const color = deriveTheme(theme()).vars['--text'];
+  const k = JSON.stringify([pack, a.type, a.name, a.url, a.exe, color]);
+  if (packIcons.has(k)) return packIcons.get(k);
+  let icon = '';
+  try {
+    if (PACKS.some((p) => p.id === pack)) icon = builtInIcon(pack, a, color);
+    else {
+      const file = folderPacks.file(pack, a);
+      if (file) {
+        const img = nativeImage.createFromPath(file);
+        icon = img.isEmpty()
+          ? `data:${MIME[path.extname(file).slice(1).toLowerCase()]};base64,${fs.readFileSync(file).toString('base64')}`
+          : img.resize({ height: 64, quality: 'best' }).toDataURL();
+      }
+    }
+  } catch (e) { log('icon pack', pack, a.name, e); }
+  packIcons.set(k, icon);
+  return icon;
+}
 
 // ---------------------------------------------------------------- helpers
 
@@ -261,9 +322,11 @@ function iconForExe(exePath) {
   return '';
 }
 
-function iconFor(a) {
-  if (a.type === 'web') return webIconUrl(a);
+function iconFor(a, pack) {
   if (a.customIcon) return a.customIcon;
+  const themed = themedIcon(a, pack);
+  if (themed) return themed;
+  if (a.type === 'web') return webIconUrl(a);
   return iconForExe((windowsFor(a)[0] || {}).exePath || (a.path && !a.path.startsWith('shell:') ? a.path : ''));
 }
 
@@ -288,7 +351,7 @@ function buildState() {
   }));
   return {
     groups,
-    settings: config.settings,
+    settings: { edge: config.settings.edge, showOpenWindows: config.settings.showOpenWindows },
     active: activeId,
     openWindows: config.settings.showOpenWindows
       ? openWindows.map((w) => ({ hwnd: w.hwnd, title: w.title, name: friendlyName(w), icon: iconForExe(w.exePath), minimized: w.minimized, pane: paneOf(`win:${w.hwnd}`) + 1 }))
@@ -315,6 +378,7 @@ function pushState(force) {
 
 function createSidebar() {
   const d = display();
+  const shaped = theme().edge !== 'straight';
   sidebar = new BrowserWindow({
     x: d.workArea.x,
     y: d.workArea.y,
@@ -327,7 +391,8 @@ function createSidebar() {
     fullscreenable: false,
     skipTaskbar: true,
     show: false,
-    backgroundColor: BG,
+    transparent: shaped,
+    backgroundColor: shaped ? '#00000000' : theme().bg,
     title: 'SideDock',
     icon: ICON_PNG,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
@@ -423,7 +488,7 @@ function hostFor(a) {
     height: wa.height,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: BG,
+    backgroundColor: theme().bg,
     title: a.name,
     icon: ICON_PNG,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
@@ -492,8 +557,8 @@ async function sendWindowIcon(host) {
   const src = webIconUrl(hit.app);
   if (!src || host.iconSrc === src) return;
   host.iconSrc = src;
-  const data = await imageData(src, fetchUrl);
-  if (data && !host.win.isDestroyed()) host.win.webContents.send('window-icon', data);
+  const data = (await imageData(src, fetchUrl)) || builtInIcon('letters', hit.app);
+  if (!host.win.isDestroyed()) host.win.webContents.send('window-icon', data);
 }
 
 const fetchUrl = (url, opts) => net.fetch(url, opts);
@@ -1227,6 +1292,7 @@ function mainMenu() {
     { label: 'Add app…', click: () => openEditor({ mode: 'add' }) },
     { label: 'Add widget', submenu: widgetItems() },
     { label: 'New group…', click: () => openEditor({ mode: 'group' }) },
+    { label: 'Appearance…', click: () => openEditor({ mode: 'appearance' }) },
     { label: 'Settings…', click: () => openEditor({ mode: 'settings' }) },
     { type: 'separator' },
     { label: 'Layout', submenu: Object.entries(LAYOUTS).map(([k, l]) => ({ label: l.name, type: 'radio', checked: layout().mode === k, click: () => setLayoutMode(k) })) },
@@ -1275,6 +1341,7 @@ async function importSetup() {
   try {
     for (const id of [...views.keys()]) closeWebApp(id);
     config.importData(data);
+    applyTheme();
     applyLoginItem();
     undock(); dock();
     for (const { app: a, group } of config.allApps()) if (a.type === 'web' && a.preload && !browserFor(a)) ensureView(a, group);
@@ -1300,7 +1367,7 @@ function openEditor(req, cb) {
   editorRequest = req;
   editorCallback = cb || null;
   if (editorWin && !editorWin.isDestroyed()) editorWin.close();
-  const heights = { add: 620, edit: 680, group: 220, arrangement: 220, settings: 500 };
+  const heights = { add: 620, edit: 680, group: 220, arrangement: 220, settings: 500, appearance: 740 };
   editorWin = new BrowserWindow({
     width: 460,
     height: heights[req.mode] || 520,
@@ -1310,7 +1377,7 @@ function openEditor(req, cb) {
     maximizable: false,
     autoHideMenuBar: true,
     alwaysOnTop: true,
-    backgroundColor: BG,
+    backgroundColor: theme().bg,
     title: 'SideDock',
     icon: ICON_PNG,
     show: false,
@@ -1444,7 +1511,8 @@ ipcMain.handle('editor-delete', async () => {
 ipcMain.handle('editor-cancel', () => { if (editorWin && !editorWin.isDestroyed()) editorWin.close(); });
 
 ipcMain.handle('editor-size', (_e, h) => {
-  if (editorWin && !editorWin.isDestroyed()) editorWin.setContentSize(460, Math.max(160, Math.min(760, Math.ceil(h))));
+  if (editorWin && !editorWin.isDestroyed()) editorWin.setContentSize(460, Math.max(160, Math.min(860, display().workArea.height - 60, Math.ceil(h))));
+  editorWin.center();
 });
 
 ipcMain.handle('browse-exe', async () => {
@@ -1485,6 +1553,47 @@ ipcMain.handle('pick-icon', async () => {
     return `data:${MIME[ext]};base64,${fs.readFileSync(p).toString('base64')}`;
   } catch (e) { dialog.showErrorBox('SideDock', `Couldn't use that icon.\n\n${e.message}`); return ''; }
 });
+
+// ---- appearance
+
+ipcMain.handle('get-theme', (e) => themeFor(e.sender));
+ipcMain.handle('set-theme', (_e, fields) => setTheme(fields));
+ipcMain.handle('get-appearance', () => {
+  // Show each pack on the user's own apps.
+  const sample = config.allApps().map(({ app: a }) => a).filter((a) => !a.customIcon).slice(0, 5);
+  const packs = [...PACKS, ...folderPacks.list()].map((p) => ({ ...p, icons: sample.map((a) => iconFor(a, p.id)).filter(Boolean) }));
+  return { theme: theme(), presets: PRESETS, edges: EDGES, defaults: DEFAULT_THEME, packs };
+});
+
+async function pickPicture() {
+  const r = await dialog.showOpenDialog(editorWin, { title: 'Choose a background picture', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }] });
+  if (r.canceled || !r.filePaths[0]) return '';
+  const p = r.filePaths[0];
+  if (fs.statSync(p).size > 40e6) { dialog.showErrorBox('SideDock', 'That picture is over 40 MB. Choose a smaller one.'); return ''; }
+  return `data:${MIME[path.extname(p).slice(1).toLowerCase()] || 'image/jpeg'};base64,${fs.readFileSync(p).toString('base64')}`;
+}
+ipcMain.handle('pick-picture', pickPicture);
+ipcMain.handle('set-background', (_e, jpeg) => {
+  if (!/^data:image\/jpeg;base64,/.test(jpeg || '')) return false;
+  fs.writeFileSync(BACKGROUND, Buffer.from(jpeg.split(',')[1], 'base64'));
+  setTheme({ image: Date.now() });
+  return true;
+});
+
+ipcMain.handle('add-icon-pack', async () => {
+  const r = await dialog.showOpenDialog(editorWin, { title: 'Choose a folder of icons named after your apps, such as Gmail.png', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return '';
+  try {
+    const id = folderPacks.add(r.filePaths[0]);
+    if (id) setTheme({ icons: id });
+    else dialog.showErrorBox('SideDock', 'That folder has no pictures in it. Unzip the icon pack first, then choose the folder that holds the pictures.');
+    return id;
+  } catch (e) { dialog.showErrorBox('SideDock', `Couldn't add that folder.\n\n${e.message}`); return ''; }
+});
+
+// Every font family on this PC. Chromium only lists them in answer to a click, hence the `true`.
+ipcMain.handle('fonts', (e) => e.sender.executeJavaScript('queryLocalFonts().then((f) => [...new Set(f.map((x) => x.family))].sort((a, b) => a.localeCompare(b)))', true)
+  .catch((err) => { log('font list', err); return []; }));
 
 ipcMain.handle('site-icon', (_e, url) => {
   const u = /^[a-z]+:\/\//i.test(url) ? url : `https://${url}`;
@@ -1714,6 +1823,7 @@ app.whenReady().then(() => {
   // Windows only shows notifications from an app whose Start menu shortcut carries its id.
   if (process.platform === 'win32' && app.isPackaged && fs.existsSync(path.join(shortcutDir('startmenu'), 'SideDock.lnk'))) createShortcut('startmenu');
   createSidebar();
+  applyTheme();
   createTray();
 
   // Load chat and mail apps in the background so their notifications arrive.
