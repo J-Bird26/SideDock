@@ -1,0 +1,30 @@
+# Tests every push. Pushing a tag such as v1.3.0 also builds the installer and publishes it under Releases.
+name: Build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: choco install nsis -y --no-progress
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SideDock-Setup
+          path: dist/SideDock-Setup-*.exe
+          compression-level: 0
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/SideDock-Setup-*.exe --generate-notes

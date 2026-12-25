@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>SideDock</title>
+<link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+  <header class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <span class="brand-name">SideDock</span>
+    <button id="menuBtn" class="icon-btn" title="Menu" aria-label="Menu">⋯</button>
+  </header>
+  <nav id="layoutBar" class="layout-bar" aria-label="Layout"></nav>
+  <div id="arrangements" class="arrangements" hidden></div>
+  <main id="list" class="list" role="list"></main>
+  <section id="openSection" class="open-section" hidden>
+    <div class="section-title">Other open windows</div>
+    <div id="openList" class="open-list"></div>
+  </section>
+  <footer class="foot">
+    <button id="addBtn" class="add-btn" title="Add an app">＋<span class="wide-only"> Add an app</span></button>
+  </footer>
+  <div id="resizer" class="resizer" title="Drag to resize. Double-click for icons only."></div>
+  <script src="sidebar.js"></script>
+</body>
+</html>

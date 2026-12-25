@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>SideDock</title>
+<style>
+  :root { --bg: #1c1d21; --field: #24262b; --line: #363a42; --text: #e6e7ea; --muted: #8b8f99; --accent: #7aa2ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  form { padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  label { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12px; }
+  input[type=text], input[type=number], select {
+    background: var(--field); border: 1px solid var(--line); color: var(--text); border-radius: 6px;
+    padding: 7px 9px; font: inherit; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  .row > label { flex: 1; min-width: 0; }
+  input[type=text], input[type=number], select { width: 100%; }
+  .check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+  .check small { color: var(--muted); }
+  .seg { display: flex; background: var(--field); border: 1px solid var(--line); border-radius: 7px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; background: none; border: 0; color: var(--muted); padding: 6px; border-radius: 5px; font: inherit; cursor: pointer; }
+  .seg button.on { background: #34405c; color: #fff; }
+  .hint { color: var(--muted); font-size: 12px; margin: -4px 0 0; }
+  .actions { display: flex; gap: 8px; margin-top: 6px; }
+  .actions .spacer { flex: 1; }
+  .btn { background: #2c2f36; color: var(--text); border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  .btn:hover { background: #363a42; }
+  .btn.primary { background: #3d63c9; color: #fff; font-weight: 600; }
+  .btn.primary:hover { background: #4a70d6; }
+  .btn.danger { background: none; color: #ff8a8a; padding-left: 0; }
+  .catalog { max-height: 148px; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px; background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+  .catalog button { display: flex; align-items: center; gap: 7px; min-width: 0; background: none; border: 0; border-radius: 5px; color: var(--text); font: inherit; font-size: 12px; padding: 5px 6px; cursor: pointer; text-align: left; }
+  .catalog button:hover, .catalog button.on { background: #34405c; }
+  .catalog img { width: 16px; height: 16px; flex: none; }
+  .catalog span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .catalog p { grid-column: 1 / -1; color: var(--muted); margin: 6px; font-size: 12px; }
+  .icon-row { display: flex; align-items: center; gap: 6px; }
+  .icon-row .btn { padding: 7px 9px; font-size: 12px; white-space: nowrap; }
+  .icon-row input { width: 74px !important; }
+  #iconBox { width: 36px; height: 36px; flex: none; border-radius: 7px; background: var(--field); display: grid; place-items: center; font-weight: 700; overflow: hidden; }
+  #iconBox img { width: 28px; height: 28px; object-fit: contain; }
+  #webFields, #deskFields, #settingsFields { display: flex; flex-direction: column; gap: 12px; }
+  .hint { margin-top: -6px; }
+  .checks { display: flex; gap: 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<form id="form" autocomplete="off">
+  <h1 id="title">Add an app</h1>
+
+  <!-- app -->
+  <div id="appFields">
+    <div class="seg" id="typeSeg" role="tablist">
+      <button type="button" data-type="web" class="on">Web app</button>
+      <button type="button" data-type="desktop">Desktop program</button>
+    </div>
+  </div>
+  <div id="catalogWrap" hidden>
+    <label>Pick a popular app, or fill in any website below<input type="text" id="search" placeholder="Search the catalog"></label>
+    <div class="catalog" id="catalog" style="margin-top:6px"></div>
+  </div>
+  <label data-for="app">Name<input type="text" id="name" placeholder="e.g. Gmail"></label>
+
+  <div id="webFields">
+    <label>Web address<input type="text" id="url" placeholder="https://mail.google.com/"></label>
+    <label class="check"><input type="checkbox" id="preload"> Load when SideDock starts <small>(needed for notifications)</small></label>
+    <label>Open in
+      <select id="openIn">
+        <option value="default">Default (set in Settings)</option>
+        <option value="sidedock">SideDock</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="isolated"> Use its own sign-in <small>(for a second account)</small></label>
+  </div>
+
+  <div id="deskFields" hidden>
+    <label>Pick an open program
+      <select id="running"><option value="">— choose a program that's open now —</option></select>
+    </label>
+    <div class="row">
+      <label>Program<input type="text" id="path" placeholder="C:\Program Files\…\app.exe"></label>
+      <button type="button" class="btn" id="browse">Browse…</button>
+    </div>
+    <div class="row">
+      <label><span>Arguments <small>(optional)</small></span><input type="text" id="args"></label>
+      <label><span>Title contains <small>(optional)</small></span><input type="text" id="titleMatch"></label>
+    </div>
+    <input type="hidden" id="exe">
+    <label class="check"><input type="checkbox" id="maximize" checked> Fill the space beside the sidebar when switching</label>
+  </div>
+
+  <div data-for="app">
+    <label for="emoji" style="margin-bottom:5px">Icon</label>
+    <div class="icon-row">
+      <div id="iconBox"></div>
+      <button type="button" class="btn" id="iconFile">Choose file…</button>
+      <button type="button" class="btn" id="iconSite">Get from site</button>
+      <input type="text" id="emoji" maxlength="12" placeholder="🙂 or AB" title="Type an emoji (Windows key + .) or one or two letters">
+      <button type="button" class="btn" id="iconAuto" title="Use the app's own icon">Reset</button>
+    </div>
+    <p class="hint" id="iconMsg" style="margin:4px 0 0" hidden></p>
+  </div>
+  <div data-for="app" class="checks">
+    <label class="check"><input type="checkbox" id="inStart"> In the Start menu</label>
+    <label class="check"><input type="checkbox" id="onDesk"> On the desktop</label>
+  </div>
+
+  <div id="groupPick" class="row">
+    <label>Group<select id="group"></select></label>
+    <label id="newGroupWrap" hidden>New group name<input type="text" id="newGroup"></label>
+  </div>
+  <p class="hint" id="sessionHint">Each web app gets its own window and taskbar button.</p>
+
+  <!-- group -->
+  <label id="groupNameWrap" hidden><span id="groupNameLabel">Group name</span><input type="text" id="groupName" placeholder="e.g. Work"></label>
+
+  <!-- settings -->
+  <div id="settingsFields" hidden>
+    <label class="check"><input type="checkbox" id="s_dock"> Dock to the screen edge <small>(other windows stay beside it)</small></label>
+    <div class="row">
+      <label>Edge<select id="s_edge"><option value="left">Left</option><option value="right">Right</option></select></label>
+      <label>Width<input type="number" id="s_width" min="60" max="480"></label>
+    </div>
+    <label>Open web apps in
+      <select id="s_web">
+        <option value="sidedock">SideDock — each group keeps its own sign-in</option>
+      </select>
+    </label>
+    <p class="hint" id="browserHint">Your browser's extensions work in its app windows. If the browser isn't installed, web apps open in SideDock.</p>
+    <label class="check"><input type="checkbox" id="s_clear"> Keep windows off the sidebar <small>(moves or narrows them)</small></label>
+    <label class="check"><input type="checkbox" id="s_max"> Maximize desktop programs when switching</label>
+    <label class="check"><input type="checkbox" id="s_open"> Show other open windows at the bottom</label>
+    <label class="check"><input type="checkbox" id="s_login"> Start SideDock when I sign in to Windows</label>
+    <div class="row">
+      <button type="button" class="btn" id="shortStart">Add to Start menu</button>
+      <button type="button" class="btn" id="shortDesk">Add desktop shortcut</button>
+    </div>
+    <p class="hint" id="shortMsg"></p>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn danger" id="del" hidden>Remove app</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="cancel">Cancel</button>
+    <button type="submit" class="btn primary" id="save">Save</button>
+  </div>
+</form>
+<script src="raster.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

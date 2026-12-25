@@ -1,0 +1,54 @@
+# SideDock
+
+One sidebar for your web apps and Windows programs.
+
+- **Websites as apps.** Pick from the catalog or paste any address. Each one gets its own window, icon, taskbar button and Start menu entry.
+- **Your browser's extensions keep working.** Web apps open in Vivaldi, Edge, Chrome or Brave app windows, so a password manager works as usual. They can also open inside SideDock.
+- **Several accounts.** Give an app or a whole group its own sign-in.
+- **Your icons.** Use a picture, a program's icon, the site's icon, an emoji or a couple of letters.
+- **Drag to resize.** Pull the inner edge. Make it narrow for icons only.
+- **Layouts.** Two or three side by side, one big and two stacked, or a 2 × 2 grid. Save the ones you like.
+- **Unread counts**, and a dock that keeps other windows from covering it.
+
+## Install
+
+You need Windows 10 or 11 (64-bit).
+
+1. Download `SideDock-Setup` from [Releases](../../releases/latest).
+2. Open it. The installer isn't code-signed, so Windows may say "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+To update, run the newer installer. Your apps, groups and sign-ins are kept.
+
+## Use
+
+| To do this | Do this |
+| --- | --- |
+| Add an app | **＋ Add an app**, or drag a link from your browser onto the sidebar |
+| Change an icon | Right-click the app, then **Change icon…** |
+| Resize | Drag the sidebar's inner edge. Double-click it for icons only |
+| Choose the browser | **⋯ → Settings… → Open web apps in** |
+| Use a second account | Edit the app and tick **Use its own sign-in** |
+| Give a group its own accounts | Right-click the group's name, then **Keep this group's browser sign-ins separate** |
+| Pin a program that's open | Right-click it under **Other open windows** |
+| Copy your setup to another PC | **⋯ → Export my setup…**, then **Import a setup…** there |
+
+A separate browser sign-in is a separate browser profile, so add your extensions to it once.
+
+## Privacy
+
+SideDock has no account and no tracking. Settings stay in `%APPDATA%\SideDock`. For site icons, it asks Google's favicon service using the site's address.
+
+An exported setup lists your apps' names, web addresses and file locations. It has no passwords, but check it before sharing.
+
+## Build it yourself
+
+You need [Node.js 22](https://nodejs.org) and [NSIS](https://nsis.sourceforge.io).
+
+```
+npm install
+npm start
+npm test
+npm run build
+```
+
+The installer lands in `dist`. Pushing a tag such as `v1.3.0` builds it on GitHub and adds it to Releases.

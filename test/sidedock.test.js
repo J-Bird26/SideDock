@@ -1,0 +1,107 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Config, clampWidth } = require('../src/config');
+const { installedPath, appArgs, pickNewWindow } = require('../src/browsers');
+const { iconLinks, siteIcon, pngToIco } = require('../src/icons');
+const catalog = require('../src/catalog.json');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'sidedock-'));
+const old = () => ({
+  version: 3,
+  settings: { webBrowser: 'zen', width: 230 },
+  zenWindows: { a: 5 },
+  groups: [{ id: 'g', name: 'G', apps: [
+    { id: 'a', type: 'web', name: 'A', url: 'https://a.example/', openIn: 'zen' },
+    { id: 'b', type: 'web', name: 'B', url: 'https://b.example/', isolated: true, openIn: 'sidedock' },
+  ] }],
+});
+
+test('a 1.2.0 setup moves from Zen to Vivaldi', () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, 'apps.json'), JSON.stringify(old()));
+  const c = new Config(dir);
+  c.load();
+  assert.equal(c.settings.webBrowser, 'vivaldi');
+  assert.equal(c.findApp('a').app.openIn, 'default');
+  assert.equal(c.findApp('b').app.openIn, 'sidedock');
+  assert.equal(c.data.zenWindows, undefined);
+  assert.equal(JSON.parse(fs.readFileSync(c.file)).version, 4);
+});
+
+test('importing a 1.2.0 export moves to Vivaldi, and a SideDock choice survives', () => {
+  const c = new Config(tmp());
+  c.load();
+  c.importData(old());
+  assert.equal(c.settings.webBrowser, 'vivaldi');
+  assert.equal(c.findApp('a').app.openIn, 'default');
+  c.importData({ ...old(), settings: { webBrowser: 'sidedock' } });
+  assert.equal(c.settings.webBrowser, 'sidedock');
+});
+
+test('exports keep icons and leave out window numbers', () => {
+  const c = new Config(tmp());
+  c.load();
+  c.data.browserWindows = { x: 1 };
+  c.groups[0].apps[0].customIcon = 'data:image/png;base64,AA==';
+  const out = c.exportData();
+  assert.equal(out.browserWindows, undefined);
+  assert.equal(out.groups[0].apps[0].customIcon, 'data:image/png;base64,AA==');
+});
+
+test('width snaps to icons only and stays in range', () => {
+  assert.equal(clampWidth(1), 60);
+  assert.equal(clampWidth(129), 60);
+  assert.equal(clampWidth(130), 130);
+  assert.equal(clampWidth(9999), 480);
+  assert.equal(clampWidth('junk'), 230);
+});
+
+test('finds a browser installed for one user', () => {
+  const want = 'C:\\L\\Vivaldi\\Application\\vivaldi.exe';
+  assert.equal(installedPath('vivaldi', { LOCALAPPDATA: 'C:\\L', ProgramFiles: 'C:\\P' }, (p) => p === want), want);
+  assert.equal(installedPath('vivaldi', { LOCALAPPDATA: 'C:\\L' }, () => false), '');
+});
+
+test('app windows use app mode, with a profile only when asked', () => {
+  assert.deepEqual(appArgs('https://a/', ''), ['--app=https://a/']);
+  assert.deepEqual(appArgs('https://a/', 'SideDock-g'), ['--profile-directory=SideDock-g', '--app=https://a/']);
+});
+
+test('matches the new app window, not a tabbed window or one already claimed', () => {
+  const w = (hwnd, title, exe = 'vivaldi.exe') => ({ hwnd, title, exe });
+  const windows = [w(1, 'Old'), w(2, 'News - Vivaldi'), w(3, 'Taken'), w(4, 'Other', 'chrome.exe'), w(5, 'Inbox (3) - Gmail')];
+  const pick = (list, patient) => pickNewWindow('vivaldi', list, new Set([1]), new Set([3]), patient);
+  assert.equal(pick(windows, true).hwnd, 5);
+  assert.equal(pick(windows.slice(0, 4), true), null);
+  assert.equal(pick(windows.slice(0, 4), false).hwnd, 2);
+});
+
+test('reads icon links, biggest first', () => {
+  const html = `<link rel="stylesheet" href="x.css"><link rel="shortcut icon" href=/small.ico>
+    <link href='big.png?a=1&amp;b=2' rel="icon" sizes="192x192"><link rel="mask-icon" href="mask.svg">`;
+  assert.deepEqual(iconLinks(html, 'https://a.example/x/'), ['https://a.example/x/big.png?a=1&b=2', 'https://a.example/small.ico', 'https://a.example/favicon.ico']);
+});
+
+test('a site that redirects to a sign-in host does not lend that host\'s icon', async () => {
+  const asked = [];
+  const icon = await siteIcon('https://mail.example/', async (u) => {
+    asked.push(u);
+    if (u === 'https://mail.example/') return { ok: true, url: 'https://login.example/', headers: new Headers(), text: async () => '<link rel=icon href=/login.png>' };
+    return { ok: u.endsWith('favicon.ico'), headers: new Headers({ 'content-type': 'image/x-icon' }), arrayBuffer: async () => new Uint8Array([1, 2]).buffer };
+  });
+  assert.equal(icon, 'data:image/x-icon;base64,AQI=');
+  assert.ok(!asked.some((u) => u.includes('login.png')));
+});
+
+test('writes a valid .ico header', () => {
+  const ico = pngToIco(Buffer.from([9, 9, 9]), 256);
+  assert.deepEqual([ico.readUInt16LE(2), ico.readUInt16LE(4), ico[6], ico.readUInt32LE(14), ico.readUInt32LE(18), ico.length], [1, 1, 0, 3, 22, 25]);
+});
+
+test('every catalog entry is usable', () => {
+  assert.equal(new Set(catalog.map((c) => c.name)).size, catalog.length);
+  for (const c of catalog) assert.ok(c.name && c.category && new URL(c.url).protocol === 'https:');
+});
