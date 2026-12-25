@@ -49,3 +49,5 @@ function shapeEdge() {
 }
 window.addEventListener('resize', shapeEdge);
 document.addEventListener('themed', shapeEdge);
+
+shapeEdge(); // the theme may have arrived before this script loaded

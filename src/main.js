@@ -472,6 +472,7 @@ function toggleCompact() {
 function undock() {
   if (docked && sidebar && !sidebar.isDestroyed()) win32.appBarRemove(hwndOf(sidebar));
   docked = false;
+  lastDockLog = '';
 }
 
 // ---------------------------------------------------------------- web app windows
