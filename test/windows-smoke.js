@@ -92,7 +92,7 @@ async function main() {
   await until('a shaped edge replaces the sidebar', async () => (await inSidebar("document.body.classList.contains('shaped') && document.querySelectorAll('.item').length")) >= 2);
   await sleep(1500);
   assert.equal(await inSidebar('window.innerWidth'), 300);
-  assert.ok(log().match(/start |docked /g).length >= docks);
+  assert.ok(log().match(/start |docked /g).length > docks, 'the new sidebar did not dock');
 
   const link = path.join(startMenu, 'Inside.lnk');
   await until('app gets a Start menu entry', () => fs.existsSync(link));
