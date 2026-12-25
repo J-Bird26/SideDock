@@ -52,3 +52,7 @@ npm run build
 ```
 
 The installer lands in `dist`. Pushing a tag such as `v1.3.0` builds it on GitHub and adds it to Releases.
+
+## License
+
+[MIT](LICENSE)

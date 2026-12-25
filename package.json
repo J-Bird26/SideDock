@@ -5,6 +5,7 @@
   "description": "One sidebar for web apps and desktop programs on Windows",
   "main": "src/main.js",
   "author": "J-Bird26",
+  "license": "MIT",
   "dependencies": {
     "koffi": "3.4.0"
   },
